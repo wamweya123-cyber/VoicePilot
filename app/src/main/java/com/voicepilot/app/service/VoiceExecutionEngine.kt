@@ -76,15 +76,16 @@ class VoiceExecutionEngine(
     }
 
     private fun findContactForCall(spokenName: String): String {
+        // Every new search invalidates any earlier pending call, even if
+        // permission is currently unavailable.
+        pendingCallNumber = null
+        pendingCallName = null
+
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
             return "Please open VoicePilot and grant Contacts access before asking me to call someone."
         }
-
-        // A new search invalidates any earlier pending call.
-        pendingCallNumber = null
-        pendingCallName = null
 
         val suffixMatch = Regex("(?i)\\s+ending(?:\\s+in)?\\s+(\\d{4})$").find(spokenName.trim())
         val requested = spokenName.trim().replace(Regex("(?i)\\s+ending(?:\\s+in)?\\s+\\d{4}$"), "").trim()
