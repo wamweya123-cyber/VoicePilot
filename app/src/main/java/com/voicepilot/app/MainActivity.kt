@@ -1,8 +1,14 @@
 package com.voicepilot.app
 
-import android.os.Bundle
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -14,23 +20,70 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.voicepilot.app.service.VoicePilotService
 
 class MainActivity : ComponentActivity() {
-
-    override fun onCreate(savedInstanceState: Bundle?) {
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
-
-        setContent {
-            VoicePilotDashboard()
-        }
+        setContent { VoicePilotDashboard() }
     }
 }
 
 @Composable
 fun VoicePilotDashboard() {
+    val context = LocalContext.current
+    var serviceRunning by remember { mutableStateOf(false) }
+
+    fun startVoiceControl() {
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+
+        val intent = Intent(context, VoicePilotService::class.java).apply {
+            action = VoicePilotService.ACTION_START_LISTENING
+        }
+
+        try {
+            ContextCompat.startForegroundService(context, intent)
+            serviceRunning = true
+            Toast.makeText(context, "Voice control started", Toast.LENGTH_SHORT).show()
+        } catch (error: Exception) {
+            serviceRunning = false
+            Toast.makeText(
+                context,
+                "Could not start voice control: ${error.localizedMessage ?: "Please try again."}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    val microphonePermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            startVoiceControl()
+        } else {
+            Toast.makeText(
+                context,
+                "Microphone permission is required for voice control.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -38,41 +91,53 @@ fun VoicePilotDashboard() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = "VoicePilot",
-            style = MaterialTheme.typography.headlineLarge
-        )
-
+        Text("VoicePilot", style = MaterialTheme.typography.headlineLarge)
         Spacer(modifier = Modifier.height(12.dp))
-
         Text(
-            text = "Your voice-controlled Android assistant",
+            "Your voice-controlled Android assistant",
             style = MaterialTheme.typography.bodyLarge
         )
-
         Spacer(modifier = Modifier.height(32.dp))
-
         Text(
-            text = "Service Status: Not running",
+            text = if (serviceRunning) "Service Status: Running" else "Service Status: Not running",
             style = MaterialTheme.typography.bodyLarge
         )
-
         Spacer(modifier = Modifier.height(20.dp))
 
         Button(
             onClick = {
-                // Voice control will be connected here later.
+                if (serviceRunning) {
+                    context.stopService(Intent(context, VoicePilotService::class.java))
+                    serviceRunning = false
+                    Toast.makeText(context, "Voice control stopped", Toast.LENGTH_SHORT).show()
+                } else if (ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+                ) {
+                    startVoiceControl()
+                } else {
+                    microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
             },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Start Voice Control")
+            Text(if (serviceRunning) "Stop Voice Control" else "Start Voice Control")
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         Button(
             onClick = {
-                // Accessibility settings will be connected here later.
+                try {
+                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                } catch (error: Exception) {
+                    Toast.makeText(
+                        context,
+                        "Unable to open Accessibility Settings.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             },
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -80,10 +145,6 @@ fun VoicePilotDashboard() {
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = "v0.1 - Privacy First",
-            style = MaterialTheme.typography.bodySmall
-        )
+        Text("v0.2 - Privacy First", style = MaterialTheme.typography.bodySmall)
     }
 }
