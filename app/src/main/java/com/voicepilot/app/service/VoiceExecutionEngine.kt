@@ -2,7 +2,6 @@ package com.voicepilot.app.service
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import java.util.Locale
@@ -26,80 +25,112 @@ class VoiceExecutionEngine(
         targetApp: String,
         parameter: String
     ): String {
-
         return try {
             when (action) {
-
-                "OPEN_APP" -> {
-                    openApplication(targetApp)
-                }
-
-                "CHANGE_SETTING" -> {
-                    openRelevantSettings(parameter)
-                }
-
+                "OPEN_APP" -> openApplication(targetApp)
+                "CHANGE_SETTING" -> openRelevantSettings(parameter)
                 "LAUNCH_CAMERA" -> {
                     val intent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     context.startActivity(intent)
                     "Camera opened."
                 }
-
-                "SECURITY_LOCK" -> {
-                    requestDeviceLock()
-                }
-
-                "SYSTEM_NAVIGATION" -> {
-                    "Navigation command received: $parameter"
-                }
-
-                "MEDIA_CONTROL" -> {
-                    "Media command received: $parameter"
-                }
-
-                "ACCESSIBILITY_READ" -> {
-                    "Screen-reading request received."
-                }
-
-                else -> {
-                    "Command received but not yet supported: $action"
-                }
+                "SECURITY_LOCK" -> requestDeviceLock()
+                "SYSTEM_NAVIGATION" -> "Navigation command received: $parameter"
+                "MEDIA_CONTROL" -> "Media command received: $parameter"
+                "ACCESSIBILITY_READ" -> "Screen-reading request received."
+                else -> "Command received but not yet supported: $action"
             }
         } catch (e: Exception) {
             "Unable to execute command: ${e.message ?: "Unknown error"}"
         }
     }
 
+    /**
+     * Finds apps by their visible launcher label instead of relying on a
+     * manually maintained package-name list. QUERY_ALL_PACKAGES is declared
+     * in the manifest so this also works on Android 11 and later.
+     */
     private fun openApplication(appName: String): String {
-
-        val packageName = when (appName.lowercase()) {
-            "settings" -> "com.android.settings"
-            "youtube" -> "com.google.android.youtube"
-            "chrome" -> "com.android.chrome"
-            "camera" -> "com.android.camera"
-            else -> null
+        val requestedName = normalizeAppName(appName)
+        if (requestedName.isBlank()) {
+            return "Please tell me which app to open."
         }
 
-        if (packageName != null) {
-            val launchIntent =
-                context.packageManager.getLaunchIntentForPackage(packageName)
+        // Settings is a special system destination and may not expose a
+        // normal launcher entry on every Android device.
+        if (requestedName == "settings" || requestedName == "androidsettings") {
+            val settingsIntent = Intent(Settings.ACTION_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(settingsIntent)
+            return "Opening Android settings."
+        }
 
-            if (launchIntent != null) {
-                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(launchIntent)
-                return "Opening $appName."
+        val packageManager = context.packageManager
+        val installedLaunchableApps = packageManager.getInstalledApplications(0)
+            .asSequence()
+            .filter { it.enabled }
+            .filter { it.packageName != context.packageName }
+            .mapNotNull { applicationInfo ->
+                val launchIntent = packageManager.getLaunchIntentForPackage(applicationInfo.packageName)
+                    ?: return@mapNotNull null
+                val label = packageManager.getApplicationLabel(applicationInfo).toString()
+                if (label.isBlank()) return@mapNotNull null
+                LaunchableApp(label, applicationInfo.packageName, launchIntent)
+            }
+            .toList()
+
+        val exactMatches = installedLaunchableApps.filter {
+            normalizeAppName(it.label) == requestedName
+        }
+
+        // Allows short spoken names such as "WhatsApp" to match a launcher
+        // label such as "WhatsApp Messenger", without guessing between apps.
+        val matches = if (exactMatches.isNotEmpty()) {
+            exactMatches
+        } else {
+            installedLaunchableApps.filter {
+                val label = normalizeAppName(it.label)
+                label.contains(requestedName) || requestedName.contains(label)
             }
         }
 
-        return "I couldn't find $appName on this phone."
+        return when (matches.size) {
+            0 -> "I couldn't find $appName among the apps available to open on this phone."
+            1 -> {
+                val app = matches.first()
+                app.launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(app.launchIntent)
+                "Opening ${app.label}."
+            }
+            else -> {
+                val choices = matches
+                    .map { it.label }
+                    .distinct()
+                    .take(4)
+                    .joinToString(", ")
+                "I found more than one app matching $appName. Please say the full app name: $choices."
+            }
+        }
     }
 
+    private fun normalizeAppName(name: String): String {
+        return name.lowercase(Locale.ROOT)
+            .filter { it.isLetterOrDigit() }
+    }
+
+    private data class LaunchableApp(
+        val label: String,
+        val packageName: String,
+        val launchIntent: Intent
+    )
+
     private fun openRelevantSettings(parameter: String): String {
-
-        val intent = Intent(Settings.ACTION_SETTINGS)
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = Intent(Settings.ACTION_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         context.startActivity(intent)
-
         return "Opening Android settings."
     }
 
@@ -115,7 +146,6 @@ class VoiceExecutionEngine(
     }
 
     fun speak(text: String, rate: Float = 1.0f) {
-
         textToSpeech?.setSpeechRate(rate.coerceIn(0.5f, 2.0f))
         textToSpeech?.speak(
             text,
