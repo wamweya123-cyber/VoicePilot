@@ -39,7 +39,10 @@ class VoicePilotService : Service() {
         voiceListener = ContinuousVoiceListener(
             context = this,
             parser = parser,
-            dispatcher = dispatcher
+            dispatcher = dispatcher,
+            onFeedback = { message ->
+                executionEngine.speak(message)
+            }
         )
     }
 
