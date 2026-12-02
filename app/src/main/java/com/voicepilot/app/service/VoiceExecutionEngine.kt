@@ -82,7 +82,12 @@ class VoiceExecutionEngine(
             return "Please open VoicePilot and grant Contacts access before asking me to call someone."
         }
 
-        val requested = spokenName.trim()
+        // A new search invalidates any earlier pending call.
+        pendingCallNumber = null
+        pendingCallName = null
+
+        val suffixMatch = Regex("(?i)\\s+ending(?:\\s+in)?\\s+(\\d{4})$").find(spokenName.trim())
+        val requested = spokenName.trim().replace(Regex("(?i)\\s+ending(?:\\s+in)?\\s+\\d{4}$"), "").trim()
         if (requested.isBlank()) return "Please say the name of the person you want to call."
 
         val normalizedRequest = normalizeContactName(requested)
@@ -117,10 +122,17 @@ class VoiceExecutionEngine(
         }
 
         val distinctMatches = matches.distinctBy { it.second }
-        val exactMatches = distinctMatches.filter {
+        val suffix = suffixMatch?.groupValues?.getOrNull(1)
+        val suffixFiltered = if (suffix == null) distinctMatches else distinctMatches.filter {
+            it.second.filter { digit -> digit.isDigit() }.endsWith(suffix)
+        }
+        if (suffix != null && suffixFiltered.isEmpty()) {
+            return "I couldn't find a number ending in $suffix for $requested."
+        }
+        val exactMatches = suffixFiltered.filter {
             normalizeContactName(it.first) == normalizedRequest
         }
-        val selectedMatches = if (exactMatches.isNotEmpty()) exactMatches else distinctMatches
+        val selectedMatches = if (exactMatches.isNotEmpty()) exactMatches else suffixFiltered
 
         return when (selectedMatches.size) {
             0 -> "I couldn't find a contact named $requested."
@@ -135,7 +147,7 @@ class VoiceExecutionEngine(
                 val choices = selectedMatches.take(4).joinToString("; ") { (name, number) ->
                     "$name ending in ${number.filter { it.isDigit() }.takeLast(4)}"
                 }
-                "I found more than one matching number: $choices. Please say the person's full name to narrow the search."
+                "I found more than one matching number: $choices. Say call $requested ending in the last four digits to choose the correct number."
             }
         }
     }
