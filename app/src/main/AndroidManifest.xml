@@ -8,6 +8,11 @@
     <!-- Internet connectivity -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Allows VoicePilot to discover installed launcher apps on Android 11+.
+         This is intended for the sideloaded personal build. Google Play
+         distribution is subject to its QUERY_ALL_PACKAGES policy. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
     <!-- Foreground service -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
