@@ -19,6 +19,9 @@ class VoiceCommandDispatcher(
             "message_compose" -> executionEngine.handleMessageCommand("prepare", command.arguments)
             "confirm_message" -> executionEngine.handleMessageCommand("confirm", emptyList())
             "cancel_message" -> executionEngine.handleMessageCommand("cancel", emptyList())
+            "email_compose" -> executionEngine.handleEmailCommand("prepare", command.arguments)
+            "confirm_email" -> executionEngine.handleEmailCommand("confirm", emptyList())
+            "cancel_email" -> executionEngine.handleEmailCommand("cancel", emptyList())
 
             "media_play" -> media("play")
             "media_pause" -> media("pause")

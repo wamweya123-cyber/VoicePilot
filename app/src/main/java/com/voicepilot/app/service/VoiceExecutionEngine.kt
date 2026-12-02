@@ -25,6 +25,9 @@ class VoiceExecutionEngine(
     private var pendingMessageNumber: String? = null
     private var pendingMessageName: String? = null
     private var pendingMessageBody: String? = null
+    private var pendingEmailAddress: String? = null
+    private var pendingEmailSubject: String? = null
+    private var pendingEmailBody: String? = null
 
     init {
         textToSpeech = TextToSpeech(context) { status ->
@@ -319,6 +322,65 @@ class VoiceExecutionEngine(
         pendingMessageNumber = null
         pendingMessageName = null
         pendingMessageBody = null
+    }
+
+
+    /**
+     * Opens the installed email client's compose screen only after the user
+     * has reviewed and voice-confirmed the recipient, subject and body.
+     * VoicePilot never sends email itself.
+     */
+    fun handleEmailCommand(action: String, arguments: List<String>): String {
+        return try {
+            when (action) {
+                "prepare" -> {
+                    clearPendingEmail()
+                    if (arguments.size < 3) return "Please say email to, the email address, optionally subject, then saying and your message."
+                    val address = arguments[0].trim()
+                    val subject = arguments[1].trim()
+                    val body = arguments.drop(2).joinToString(" ").trim()
+                    if (!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()) {
+                        return "That email address doesn't look valid. Please say the full email address again."
+                    }
+                    if (body.isBlank()) return "I didn't hear the email message. Please say it again."
+                    pendingEmailAddress = address
+                    pendingEmailSubject = subject
+                    pendingEmailBody = body
+                    "Please confirm: email to $address, subject ${if (subject.isBlank()) "no subject" else subject}, message: $body. Say confirm email to open your email app, or cancel email."
+                }
+                "confirm" -> {
+                    val address = pendingEmailAddress ?: return "There is no email waiting for confirmation."
+                    val subject = pendingEmailSubject.orEmpty()
+                    val body = pendingEmailBody ?: return "The email message is missing. Please prepare it again."
+                    clearPendingEmail()
+                    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${Uri.encode(address)}")).apply {
+                        putExtra(Intent.EXTRA_EMAIL, arrayOf(address))
+                        putExtra(Intent.EXTRA_SUBJECT, subject)
+                        putExtra(Intent.EXTRA_TEXT, body)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    if (intent.resolveActivity(context.packageManager) == null) {
+                        return "No compatible email application was found. The email has not been sent."
+                    }
+                    context.startActivity(intent)
+                    "Opening your email app with the draft addressed to $address. Review it and tap Send when ready."
+                }
+                "cancel" -> {
+                    clearPendingEmail()
+                    "The pending email has been cancelled."
+                }
+                else -> "That email command is not supported."
+            }
+        } catch (error: Exception) {
+            clearPendingEmail()
+            "I couldn't prepare that email: ${error.localizedMessage ?: "Please try again."}"
+        }
+    }
+
+    private fun clearPendingEmail() {
+        pendingEmailAddress = null
+        pendingEmailSubject = null
+        pendingEmailBody = null
     }
 
     /**

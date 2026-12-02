@@ -153,6 +153,6 @@ fun VoicePilotDashboard() {
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        Text("v0.8 - SMS and WhatsApp", style = MaterialTheme.typography.bodySmall)
+        Text("v0.9 - Messaging and Email", style = MaterialTheme.typography.bodySmall)
     }
 }

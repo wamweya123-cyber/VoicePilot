@@ -12,6 +12,9 @@ class VoiceCommandParser {
         val command = when {
             normalizedText == "confirm message" || normalizedText == "send message now" -> "confirm_message"
             normalizedText == "cancel message" -> "cancel_message"
+            normalizedText == "confirm email" -> "confirm_email"
+            normalizedText == "cancel email" -> "cancel_email"
+            isEmailCommand(text) -> "email_compose"
             isMessageCommand(text) -> "message_compose"
 
             normalizedText == "play" ||
@@ -77,6 +80,10 @@ class VoiceCommandParser {
         )
     }
 
+    private fun isEmailCommand(text: String): Boolean =
+        Regex("^email\\\\s+to\\\\s+[^\\\\s]+@[^\\\\s]+\\\\s+(?:subject\\\\s+(.+?)\\\\s+)?saying\\\\s+.+$", RegexOption.IGNORE_CASE)
+            .matches(text.trim())
+
     private fun isMessageCommand(text: String): Boolean {
         val patterns = listOf(
             Regex("^(?:send\\s+)?whatsapp(?:\\s+message)?\\s+to\\s+.+?\\s+(?:saying|with message)\\s+.+$", RegexOption.IGNORE_CASE),
@@ -96,6 +103,14 @@ class VoiceCommandParser {
 
             "contact_call" -> raw.replaceFirst(Regex("^call\\s+", RegexOption.IGNORE_CASE), "")
                 .trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+
+            "email_compose" -> {
+                val match = Regex(
+                    "^email\\\\s+to\\\\s+([^\\\\s]+@[^\\\\s]+)(?:\\\\s+subject\\\\s+(.+?))?\\\\s+saying\\\\s+(.+)$",
+                    RegexOption.IGNORE_CASE
+                ).find(raw) ?: return emptyList()
+                listOf(match.groupValues[1].trim(), match.groupValues[2].trim(), match.groupValues[3].trim())
+            }
 
             "message_compose" -> {
                 val match = Regex(
