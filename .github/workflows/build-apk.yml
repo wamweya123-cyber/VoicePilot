@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - master
+      - voicepilot-v0.6-vlc-controls
 
 jobs:
   build:
@@ -33,4 +34,3 @@ jobs:
         with:
           name: VoicePilot-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
-      
