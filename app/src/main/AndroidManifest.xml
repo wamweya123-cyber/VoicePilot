@@ -2,8 +2,9 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Voice input -->
+    <!-- Voice input and user-approved contact lookup -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <!-- Internet connectivity -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -15,8 +16,6 @@
 
     <!-- Foreground service -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-
-    <!-- Required for a microphone foreground service on newer Android versions -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <application
@@ -27,41 +26,31 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.VoicePilot">
 
-        <!-- Main application screen -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
-
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-
         </activity>
 
-        <!-- Accessibility service -->
         <service
             android:name=".VoicePilotAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true"
             android:label="VoicePilot">
-
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
-
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
-
         </service>
 
-        <!-- Voice/background service -->
         <service
             android:name=".service.VoicePilotService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
-
     </application>
-
 </manifest>
