@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Neon sound waves -->
+    <path android:pathData="M17,48 L17,60 M24,40 L24,68 M31,32 L31,76 M38,42 L38,66 M45,48 L45,60"
+        android:strokeColor="#00DDF4" android:strokeWidth="3.2" android:strokeLineCap="round"/>
+    <path android:pathData="M91,48 L91,60 M84,40 L84,68 M77,32 L77,76 M70,42 L70,66 M63,48 L63,60"
+        android:strokeColor="#A64DFF" android:strokeWidth="3.2" android:strokeLineCap="round"/>
+    <!-- Echo rings -->
+    <path android:pathData="M25,27 C33,17 43,12 54,12 C65,12 75,17 83,27"
+        android:strokeColor="#00CFEA" android:strokeWidth="2" android:fillColor="#00000000"/>
+    <path android:pathData="M25,81 C33,91 43,96 54,96 C65,96 75,91 83,81"
+        android:strokeColor="#8D4DFA" android:strokeWidth="2" android:fillColor="#00000000"/>
+    <!-- Microphone capsule -->
+    <path android:pathData="M54,22 C45.7,22 40,28.5 40,37 L40,55 C40,63 45.7,69 54,69 C62.3,69 68,63 68,55 L68,37 C68,28.5 62.3,22 54,22 Z"
+        android:fillColor="#F8FBFF"/>
+    <path android:pathData="M41,39 L49,39 M59,39 L67,39 M41,47 L49,47 M59,47 L67,47 M41,55 L49,55 M59,55 L67,55"
+        android:strokeColor="#142044" android:strokeWidth="2.5" android:strokeLineCap="round"/>
+    <!-- U-shaped microphone holder -->
+    <path android:pathData="M34,53 L34,57 C34,70 42,78 54,78 C66,78 74,70 74,57 L74,53"
+        android:strokeColor="#EAF6FF" android:strokeWidth="3.5" android:strokeLineCap="round" android:fillColor="#00000000"/>
+    <path android:pathData="M54,78 L54,86 M44,88 L64,88"
+        android:strokeColor="#A7DFFF" android:strokeWidth="3.5" android:strokeLineCap="round"/>
+</vector>
