@@ -14,6 +14,34 @@ class VoiceCommandParser {
         }
 
         val command = when {
+            // Media commands are checked before generic stop/close commands.
+            normalizedText == "play" ||
+                normalizedText.startsWith("play music") ||
+                normalizedText.startsWith("resume music") ||
+                normalizedText == "resume" ||
+                normalizedText == "continue music" -> "media_play"
+
+            normalizedText == "pause" ||
+                normalizedText.startsWith("pause music") ||
+                normalizedText == "pause playback" -> "media_pause"
+
+            normalizedText == "next" ||
+                normalizedText.contains("next song") ||
+                normalizedText.contains("next track") ||
+                normalizedText.contains("skip song") ||
+                normalizedText.contains("skip track") -> "media_next"
+
+            normalizedText == "previous" ||
+                normalizedText == "previous song" ||
+                normalizedText == "previous track" ||
+                normalizedText.contains("go back song") ||
+                normalizedText.contains("go back track") -> "media_previous"
+
+            normalizedText == "stop music" ||
+                normalizedText == "stop the music" ||
+                normalizedText == "stop playback" ||
+                normalizedText == "stop playing" -> "media_stop"
+
             normalizedText.startsWith("open ") -> "open"
             normalizedText.startsWith("launch ") -> "open"
             normalizedText.startsWith("start ") -> "open"
@@ -27,13 +55,15 @@ class VoiceCommandParser {
             normalizedText.startsWith("go home") -> "home"
             normalizedText == "home" -> "home"
 
-            normalizedText.contains("volume up") -> "volume_up"
-            normalizedText.contains("increase volume") -> "volume_up"
+            normalizedText.contains("volume up") ||
+                normalizedText.contains("increase volume") -> "volume_up"
 
-            normalizedText.contains("volume down") -> "volume_down"
-            normalizedText.contains("decrease volume") -> "volume_down"
+            normalizedText.contains("volume down") ||
+                normalizedText.contains("decrease volume") -> "volume_down"
 
-            normalizedText.contains("mute") -> "mute"
+            normalizedText == "mute" ||
+                normalizedText == "mute music" ||
+                normalizedText == "mute media" -> "mute"
 
             normalizedText.contains("take screenshot") ||
                 normalizedText.contains("take a screenshot") -> "screenshot"

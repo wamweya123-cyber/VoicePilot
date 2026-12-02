@@ -2,8 +2,11 @@ package com.voicepilot.app.service
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.provider.Settings
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
+import android.view.KeyEvent
 import java.util.Locale
 
 class VoiceExecutionEngine(
@@ -37,13 +40,83 @@ class VoiceExecutionEngine(
                 }
                 "SECURITY_LOCK" -> requestDeviceLock()
                 "SYSTEM_NAVIGATION" -> "Navigation command received: $parameter"
-                "MEDIA_CONTROL" -> "Media command received: $parameter"
+                "MEDIA_CONTROL" -> executeMediaControl(parameter)
                 "ACCESSIBILITY_READ" -> "Screen-reading request received."
                 else -> "Command received but not yet supported: $action"
             }
         } catch (e: Exception) {
             "Unable to execute command: ${e.message ?: "Unknown error"}"
         }
+    }
+
+    /**
+     * Sends standard Android media-button events to the active media-button
+     * receiver. A compatible player such as VLC must have an active playback
+     * session for transport commands to be handled.
+     */
+    private fun executeMediaControl(parameter: String): String {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+        return when (parameter) {
+            "volume_up" -> {
+                audioManager.adjustStreamVolume(
+                    AudioManager.STREAM_MUSIC,
+                    AudioManager.ADJUST_RAISE,
+                    AudioManager.FLAG_SHOW_UI
+                )
+                "Media volume increased."
+            }
+
+            "volume_down" -> {
+                audioManager.adjustStreamVolume(
+                    AudioManager.STREAM_MUSIC,
+                    AudioManager.ADJUST_LOWER,
+                    AudioManager.FLAG_SHOW_UI
+                )
+                "Media volume decreased."
+            }
+
+            "mute" -> {
+                val direction = if (audioManager.isStreamMute(AudioManager.STREAM_MUSIC)) {
+                    AudioManager.ADJUST_UNMUTE
+                } else {
+                    AudioManager.ADJUST_MUTE
+                }
+                audioManager.adjustStreamVolume(
+                    AudioManager.STREAM_MUSIC,
+                    direction,
+                    AudioManager.FLAG_SHOW_UI
+                )
+                if (direction == AudioManager.ADJUST_MUTE) {
+                    "Media audio muted."
+                } else {
+                    "Media audio unmuted."
+                }
+            }
+
+            "play" -> sendMediaKey(audioManager, KeyEvent.KEYCODE_MEDIA_PLAY, "Play")
+            "pause" -> sendMediaKey(audioManager, KeyEvent.KEYCODE_MEDIA_PAUSE, "Pause")
+            "next" -> sendMediaKey(audioManager, KeyEvent.KEYCODE_MEDIA_NEXT, "Next track")
+            "previous" -> sendMediaKey(audioManager, KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Previous track")
+            "stop" -> sendMediaKey(audioManager, KeyEvent.KEYCODE_MEDIA_STOP, "Stop")
+            else -> "That media command is not supported yet."
+        }
+    }
+
+    private fun sendMediaKey(
+        audioManager: AudioManager,
+        keyCode: Int,
+        actionName: String
+    ): String {
+        val downTime = SystemClock.uptimeMillis()
+        audioManager.dispatchMediaKeyEvent(
+            KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, keyCode, 0)
+        )
+        val upTime = SystemClock.uptimeMillis()
+        audioManager.dispatchMediaKeyEvent(
+            KeyEvent(downTime, upTime, KeyEvent.ACTION_UP, keyCode, 0)
+        )
+        return "$actionName command sent to the active media player."
     }
 
     /**

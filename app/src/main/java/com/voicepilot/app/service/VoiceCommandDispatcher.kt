@@ -22,53 +22,33 @@ class VoiceCommandDispatcher(
                 }
             }
 
-            "back" -> {
-                executionEngine.executeSystemAction(
-                    action = "SYSTEM_NAVIGATION",
-                    targetApp = "",
-                    parameter = "back"
-                )
-            }
+            "media_play" -> media("play")
+            "media_pause" -> media("pause")
+            "media_next" -> media("next")
+            "media_previous" -> media("previous")
+            "media_stop" -> media("stop")
 
-            "home" -> {
-                executionEngine.executeSystemAction(
-                    action = "SYSTEM_NAVIGATION",
-                    targetApp = "",
-                    parameter = "home"
-                )
-            }
+            "back" -> executionEngine.executeSystemAction(
+                action = "SYSTEM_NAVIGATION",
+                targetApp = "",
+                parameter = "back"
+            )
 
-            "volume_up" -> {
-                executionEngine.executeSystemAction(
-                    action = "MEDIA_CONTROL",
-                    targetApp = "",
-                    parameter = "volume_up"
-                )
-            }
+            "home" -> executionEngine.executeSystemAction(
+                action = "SYSTEM_NAVIGATION",
+                targetApp = "",
+                parameter = "home"
+            )
 
-            "volume_down" -> {
-                executionEngine.executeSystemAction(
-                    action = "MEDIA_CONTROL",
-                    targetApp = "",
-                    parameter = "volume_down"
-                )
-            }
+            "volume_up" -> media("volume_up")
+            "volume_down" -> media("volume_down")
+            "mute" -> media("mute")
 
-            "mute" -> {
-                executionEngine.executeSystemAction(
-                    action = "MEDIA_CONTROL",
-                    targetApp = "",
-                    parameter = "mute"
-                )
-            }
-
-            "screenshot" -> {
-                executionEngine.executeSystemAction(
-                    action = "ACCESSIBILITY_READ",
-                    targetApp = "",
-                    parameter = "screenshot"
-                )
-            }
+            "screenshot" -> executionEngine.executeSystemAction(
+                action = "ACCESSIBILITY_READ",
+                targetApp = "",
+                parameter = "screenshot"
+            )
 
             "close" -> {
                 "Closing apps will be connected to the Accessibility Service later."
@@ -82,5 +62,13 @@ class VoiceCommandDispatcher(
                 "Command not supported yet: ${command.command}"
             }
         }
+    }
+
+    private fun media(parameter: String): String {
+        return executionEngine.executeSystemAction(
+            action = "MEDIA_CONTROL",
+            targetApp = "",
+            parameter = parameter
+        )
     }
 }
