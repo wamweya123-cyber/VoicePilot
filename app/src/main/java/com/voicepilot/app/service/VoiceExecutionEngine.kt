@@ -57,8 +57,6 @@ class VoiceExecutionEngine(
             return "Please tell me which app to open."
         }
 
-        // Settings is a special system destination and may not expose a
-        // normal launcher entry on every Android device.
         if (requestedName == "settings" || requestedName == "androidsettings") {
             val settingsIntent = Intent(Settings.ACTION_SETTINGS).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -85,8 +83,6 @@ class VoiceExecutionEngine(
             normalizeAppName(it.label) == requestedName
         }
 
-        // Allows short spoken names such as "WhatsApp" to match a launcher
-        // label such as "WhatsApp Messenger", without guessing between apps.
         val matches = if (exactMatches.isNotEmpty()) {
             exactMatches
         } else {
@@ -135,17 +131,13 @@ class VoiceExecutionEngine(
     }
 
     private fun requestDeviceLock(): String {
-        /*
-         * Device locking will be connected to the enabled
-         * Accessibility Service in a later step.
-         *
-         * We deliberately don't attempt to bypass Android's
-         * security restrictions here.
-         */
         return "Phone lock requested. Accessibility authorization is required."
     }
 
     fun speak(text: String, rate: Float = 1.0f) {
+        val preferences = context.getSharedPreferences("voicepilot_settings", Context.MODE_PRIVATE)
+        if (!preferences.getBoolean("voice_feedback_enabled", true)) return
+
         textToSpeech?.setSpeechRate(rate.coerceIn(0.5f, 2.0f))
         textToSpeech?.speak(
             text,
