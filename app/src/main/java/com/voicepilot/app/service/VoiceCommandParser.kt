@@ -14,7 +14,6 @@ class VoiceCommandParser {
         }
 
         val command = when {
-            // Media commands are checked before generic stop/close commands.
             normalizedText == "play" ||
                 normalizedText.startsWith("play music") ||
                 normalizedText.startsWith("resume music") ||
@@ -41,6 +40,10 @@ class VoiceCommandParser {
                 normalizedText == "stop the music" ||
                 normalizedText == "stop playback" ||
                 normalizedText == "stop playing" -> "media_stop"
+
+            normalizedText == "confirm" || normalizedText == "confirm call" -> "confirm_call"
+            normalizedText == "cancel" || normalizedText == "cancel call" -> "cancel_call"
+            normalizedText.startsWith("call ") -> "contact_call"
 
             normalizedText.startsWith("open ") -> "open"
             normalizedText.startsWith("launch ") -> "open"
@@ -81,29 +84,26 @@ class VoiceCommandParser {
         )
     }
 
-    private fun extractArguments(
-        text: String,
-        command: String
-    ): List<String> {
+    private fun extractArguments(text: String, command: String): List<String> {
         return when (command) {
-            "open" -> {
-                text
-                    .removePrefix("open ")
-                    .removePrefix("launch ")
-                    .removePrefix("start ")
-                    .trim()
-                    .split(" ")
-                    .filter { it.isNotBlank() }
-            }
+            "open" -> text
+                .removePrefix("open ")
+                .removePrefix("launch ")
+                .removePrefix("start ")
+                .trim()
+                .split(" ")
+                .filter { it.isNotBlank() }
 
-            "close" -> {
-                text
-                    .removePrefix("close ")
-                    .removePrefix("stop ")
-                    .trim()
-                    .split(" ")
-                    .filter { it.isNotBlank() }
-            }
+            "close" -> text
+                .removePrefix("close ")
+                .removePrefix("stop ")
+                .trim()
+                .split(" ")
+                .filter { it.isNotBlank() }
+
+            "contact_call" -> text.removePrefix("call ").trim()
+                .split(Regex("\\s+"))
+                .filter { it.isNotBlank() }
 
             else -> emptyList()
         }
