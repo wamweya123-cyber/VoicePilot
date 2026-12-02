@@ -135,9 +135,6 @@ class VoiceExecutionEngine(
     }
 
     fun speak(text: String, rate: Float = 1.0f) {
-        val preferences = context.getSharedPreferences("voicepilot_settings", Context.MODE_PRIVATE)
-        if (!preferences.getBoolean("voice_feedback_enabled", true)) return
-
         textToSpeech?.setSpeechRate(rate.coerceIn(0.5f, 2.0f))
         textToSpeech?.speak(
             text,
