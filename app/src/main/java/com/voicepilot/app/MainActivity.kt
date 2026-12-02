@@ -44,18 +44,13 @@ fun VoicePilotDashboard() {
     var serviceRunning by remember { mutableStateOf(false) }
 
     fun startVoiceControl() {
-        if (ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.RECORD_AUDIO
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return
 
         val intent = Intent(context, VoicePilotService::class.java).apply {
             action = VoicePilotService.ACTION_START_LISTENING
         }
-
         try {
             ContextCompat.startForegroundService(context, intent)
             serviceRunning = true
@@ -73,30 +68,32 @@ fun VoicePilotDashboard() {
     val microphonePermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) {
-            startVoiceControl()
+        if (granted) startVoiceControl() else Toast.makeText(
+            context,
+            "Microphone permission is required for voice control.",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val message = if (granted) {
+            "Contacts access granted. You can now ask VoicePilot to find a contact."
         } else {
-            Toast.makeText(
-                context,
-                "Microphone permission is required for voice control.",
-                Toast.LENGTH_LONG
-            ).show()
+            "Contacts access was not granted. Contact search will remain unavailable."
         }
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
+        modifier = Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Text("VoicePilot", style = MaterialTheme.typography.headlineLarge)
         Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            "Your voice-controlled Android assistant",
-            style = MaterialTheme.typography.bodyLarge
-        )
+        Text("Your voice-controlled Android assistant", style = MaterialTheme.typography.bodyLarge)
         Spacer(modifier = Modifier.height(32.dp))
         Text(
             text = if (serviceRunning) "Service Status: Running" else "Service Status: Not running",
@@ -110,10 +107,8 @@ fun VoicePilotDashboard() {
                     context.stopService(Intent(context, VoicePilotService::class.java))
                     serviceRunning = false
                     Toast.makeText(context, "Voice control stopped", Toast.LENGTH_SHORT).show()
-                } else if (ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.RECORD_AUDIO
-                    ) == PackageManager.PERMISSION_GRANTED
+                } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
                 ) {
                     startVoiceControl()
                 } else {
@@ -125,18 +120,31 @@ fun VoicePilotDashboard() {
             Text(if (serviceRunning) "Stop Voice Control" else "Start Voice Control")
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = {
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) ==
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    Toast.makeText(context, "Contacts access is already enabled.", Toast.LENGTH_SHORT).show()
+                } else {
+                    contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Grant Contacts Access")
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         Button(
             onClick = {
                 try {
                     context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 } catch (error: Exception) {
-                    Toast.makeText(
-                        context,
-                        "Unable to open Accessibility Settings.",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    Toast.makeText(context, "Unable to open Accessibility Settings.", Toast.LENGTH_LONG).show()
                 }
             },
             modifier = Modifier.fillMaxWidth()
@@ -145,6 +153,6 @@ fun VoicePilotDashboard() {
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        Text("v0.6 - Privacy First", style = MaterialTheme.typography.bodySmall)
+        Text("v1.0 integration build", style = MaterialTheme.typography.bodySmall)
     }
 }
