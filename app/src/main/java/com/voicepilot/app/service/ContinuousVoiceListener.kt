@@ -77,7 +77,10 @@ class ContinuousVoiceListener(
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "I didn't hear anything. Try speaking after the listening prompt."
                 else -> "Speech recognition failed with error code $error."
             }
-            onFeedback(message)
+            // Do not speak routine no-match/time-out messages: the active microphone can hear the app's own voice and create a feedback loop.
+            if (error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                onFeedback(message)
+            }
             scheduleRestart()
         }
 
@@ -103,7 +106,8 @@ class ContinuousVoiceListener(
         speechRecognizer?.cancel()
         mainHandler.postDelayed({
             if (isListening) startRecognition()
-        }, 700)
+        // Let spoken feedback finish before reopening the microphone.
+        }, 3000)
     }
 
     fun stopListening() {
