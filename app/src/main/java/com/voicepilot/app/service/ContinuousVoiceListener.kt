@@ -54,9 +54,7 @@ class ContinuousVoiceListener(
     }
 
     private val recognitionListener = object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) {
-            onFeedback("Listening. Speak a command.")
-        }
+        override fun onReadyForSpeech(params: Bundle?) {}
 
         override fun onBeginningOfSpeech() {
             // Speech input detected.
@@ -88,7 +86,6 @@ class ContinuousVoiceListener(
             val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
             val spokenText = matches?.firstOrNull()
             if (!spokenText.isNullOrBlank()) {
-                onFeedback("I heard: $spokenText")
                 val parsedCommand = parser.parse(spokenText)
                 val result = dispatcher.dispatch(parsedCommand)
                 onFeedback(result)
