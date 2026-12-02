@@ -4,8 +4,12 @@ class VoiceCommandDispatcher(
     private val executionEngine: VoiceExecutionEngine
 ) {
 
+    private var lastResponse: String = "I am ready. Say help to hear the commands I support."
+
     fun dispatch(command: ParsedVoiceCommand): String {
-        return when (command.command) {
+        val response = when (command.command) {
+            "help" -> helpText()
+            "repeat" -> lastResponse
             "open" -> {
                 val targetApp = command.arguments.joinToString(" ")
                 if (targetApp.isBlank()) "Please tell me which app to open."
@@ -38,7 +42,12 @@ class VoiceCommandDispatcher(
             "unknown" -> "I didn't understand that command."
             else -> "Command not supported yet: ${command.command}"
         }
+        if (command.command != "repeat") lastResponse = response
+        return response
     }
+
+    private fun helpText(): String =
+        "I can open apps, navigate home and back, control media and volume, find contacts and prepare calls, compose SMS and WhatsApp messages, and prepare email drafts. Say call followed by a name, text or WhatsApp message to a contact, or email to an address. I will ask for confirmation before opening a call or message composer. Say repeat to hear my last response."
 
     private fun media(parameter: String): String =
         executionEngine.executeSystemAction("MEDIA_CONTROL", "", parameter)

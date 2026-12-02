@@ -10,6 +10,10 @@ class VoiceCommandParser {
         }
 
         val command = when {
+            normalizedText == "help" || normalizedText == "what can you do" ||
+                normalizedText == "show commands" || normalizedText == "what commands do you understand" -> "help"
+            normalizedText == "repeat" || normalizedText == "repeat that" ||
+                normalizedText == "say that again" -> "repeat"
             normalizedText == "confirm message" || normalizedText == "send message now" -> "confirm_message"
             normalizedText == "cancel message" -> "cancel_message"
             normalizedText == "confirm email" -> "confirm_email"
