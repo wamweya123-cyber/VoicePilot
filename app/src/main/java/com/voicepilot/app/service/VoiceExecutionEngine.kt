@@ -21,6 +21,10 @@ class VoiceExecutionEngine(
     private var textToSpeech: TextToSpeech? = null
     private var pendingCallNumber: String? = null
     private var pendingCallName: String? = null
+    private var pendingMessageChannel: String? = null
+    private var pendingMessageNumber: String? = null
+    private var pendingMessageName: String? = null
+    private var pendingMessageBody: String? = null
 
     init {
         textToSpeech = TextToSpeech(context) { status ->
@@ -173,6 +177,148 @@ class VoiceExecutionEngine(
 
     private fun normalizeContactName(name: String): String {
         return name.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
+    }
+
+
+    /**
+     * Prepares a message for review. VoicePilot never sends it directly:
+     * after voice confirmation it opens the appropriate compose screen.
+     */
+    fun handleMessageCommand(action: String, arguments: List<String>): String {
+        return try {
+            when (action) {
+                "prepare" -> prepareMessage(arguments)
+                "confirm" -> openConfirmedMessageComposer()
+                "cancel" -> {
+                    clearPendingMessage()
+                    "The pending message has been cancelled."
+                }
+                else -> "That messaging command is not supported."
+            }
+        } catch (error: SecurityException) {
+            clearPendingMessage()
+            "Contacts permission is not available. Please grant Contacts access in VoicePilot."
+        } catch (error: Exception) {
+            clearPendingMessage()
+            "I couldn't prepare that message: ${error.localizedMessage ?: "Please try again."}"
+        }
+    }
+
+    private fun prepareMessage(arguments: List<String>): String {
+        clearPendingMessage()
+        if (arguments.size < 3) {
+            return "Please say, text followed by a contact name, then saying, and the message."
+        }
+        val channel = arguments[0].lowercase(Locale.ROOT)
+        val requestedName = arguments[1].trim()
+        val body = arguments.drop(2).joinToString(" ").trim()
+        if (body.isBlank()) return "I didn't hear the message text. Please say it again."
+
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return "Please grant Contacts access in VoicePilot before asking me to prepare a message."
+        }
+
+        val matches = mutableListOf<Pair<String, String>>()
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER
+        )
+        context.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            projection,
+            null,
+            null,
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
+        )?.use { cursor ->
+            val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+            val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+            while (cursor.moveToNext()) {
+                val name = cursor.getString(nameIndex) ?: continue
+                val number = cursor.getString(numberIndex) ?: continue
+                if (normalizeContactName(name).contains(normalizeContactName(requestedName))) {
+                    matches.add(name to number)
+                }
+            }
+        }
+
+        val uniqueMatches = matches.distinctBy { it.second }
+        val exactMatches = uniqueMatches.filter {
+            normalizeContactName(it.first) == normalizeContactName(requestedName)
+        }
+        val selected = if (exactMatches.isNotEmpty()) exactMatches else uniqueMatches
+        if (selected.isEmpty()) return "I couldn't find a contact named $requestedName."
+        if (selected.size > 1) {
+            val choices = selected.take(4).joinToString("; ") { (name, number) ->
+                "$name ending in ${number.filter { it.isDigit() }.takeLast(4)}"
+            }
+            return "I found several matches: $choices. Please use the full contact name so I can identify the right person."
+        }
+
+        val (name, number) = selected.first()
+        if (channel == "whatsapp" && !isWhatsAppAvailable()) {
+            return "WhatsApp does not appear to be installed. I can prepare an SMS instead if you ask me to text $name."
+        }
+
+        pendingMessageChannel = channel
+        pendingMessageNumber = number
+        pendingMessageName = name
+        pendingMessageBody = body
+        return "Please confirm: a ${if (channel == "whatsapp") "WhatsApp" else "text"} message to $name says: $body. Say confirm message to open the composer, or cancel message."
+    }
+
+    private fun openConfirmedMessageComposer(): String {
+        val channel = pendingMessageChannel
+            ?: return "There is no message waiting for confirmation."
+        val number = pendingMessageNumber ?: return "The recipient number is missing. Please prepare the message again."
+        val name = pendingMessageName ?: "your contact"
+        val body = pendingMessageBody ?: return "The message text is missing. Please prepare it again."
+        clearPendingMessage()
+
+        val composeIntent = if (channel == "whatsapp") {
+            if (!isWhatsAppAvailable()) {
+                return "WhatsApp is not available on this phone. The message has not been sent."
+            }
+            Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, body)
+                setPackage("com.whatsapp")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        } else {
+            Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)).apply {
+                putExtra("sms_body", body)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+
+        if (composeIntent.resolveActivity(context.packageManager) == null) {
+            return "No compatible ${if (channel == "whatsapp") "WhatsApp" else "SMS"} composer was found. The message has not been sent."
+        }
+        if (channel == "whatsapp") {
+            context.startActivity(Intent.createChooser(composeIntent, "Choose a WhatsApp chat").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+            return "Opening WhatsApp with your message prepared. Select the chat for $name, review it, and tap Send."
+        }
+        context.startActivity(composeIntent)
+        return "Opening the SMS composer for $name. Review the recipient and message, then tap Send."
+    }
+
+    private fun isWhatsAppAvailable(): Boolean {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            setPackage("com.whatsapp")
+        }
+        return intent.resolveActivity(context.packageManager) != null
+    }
+
+    private fun clearPendingMessage() {
+        pendingMessageChannel = null
+        pendingMessageNumber = null
+        pendingMessageName = null
+        pendingMessageBody = null
     }
 
     /**
