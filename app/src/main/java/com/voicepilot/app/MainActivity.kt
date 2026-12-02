@@ -145,6 +145,6 @@ fun VoicePilotDashboard() {
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        Text("v0.2 - Privacy First", style = MaterialTheme.typography.bodySmall)
+        Text("v0.4 - Privacy First", style = MaterialTheme.typography.bodySmall)
     }
 }
