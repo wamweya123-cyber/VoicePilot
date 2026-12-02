@@ -6,14 +6,14 @@ class VoiceCommandParser {
         val normalizedText = text.trim().lowercase()
 
         if (normalizedText.isEmpty()) {
-            return ParsedVoiceCommand(
-                originalText = text,
-                command = "unknown",
-                confidence = 0f
-            )
+            return ParsedVoiceCommand(originalText = text, command = "unknown", confidence = 0f)
         }
 
         val command = when {
+            normalizedText == "confirm message" || normalizedText == "send message now" -> "confirm_message"
+            normalizedText == "cancel message" -> "cancel_message"
+            isMessageCommand(text) -> "message_compose"
+
             normalizedText == "play" ||
                 normalizedText.startsWith("play music") ||
                 normalizedText.startsWith("resume music") ||
@@ -45,18 +45,13 @@ class VoiceCommandParser {
             normalizedText == "cancel" || normalizedText == "cancel call" -> "cancel_call"
             normalizedText.startsWith("call ") -> "contact_call"
 
-            normalizedText.startsWith("open ") -> "open"
-            normalizedText.startsWith("launch ") -> "open"
-            normalizedText.startsWith("start ") -> "open"
+            normalizedText.startsWith("open ") ||
+                normalizedText.startsWith("launch ") ||
+                normalizedText.startsWith("start ") -> "open"
 
-            normalizedText.startsWith("close ") -> "close"
-            normalizedText.startsWith("stop ") -> "close"
-
-            normalizedText.startsWith("go back") -> "back"
-            normalizedText == "back" -> "back"
-
-            normalizedText.startsWith("go home") -> "home"
-            normalizedText == "home" -> "home"
+            normalizedText.startsWith("close ") || normalizedText.startsWith("stop ") -> "close"
+            normalizedText.startsWith("go back") || normalizedText == "back" -> "back"
+            normalizedText.startsWith("go home") || normalizedText == "home" -> "home"
 
             normalizedText.contains("volume up") ||
                 normalizedText.contains("increase volume") -> "volume_up"
@@ -74,36 +69,42 @@ class VoiceCommandParser {
             else -> "unknown"
         }
 
-        val arguments = extractArguments(normalizedText, command)
-
         return ParsedVoiceCommand(
             originalText = text,
             command = command,
-            arguments = arguments,
+            arguments = extractArguments(text, command),
             confidence = if (command == "unknown") 0.5f else 1.0f
         )
     }
 
+    private fun isMessageCommand(text: String): Boolean {
+        val patterns = listOf(
+            Regex("^(?:send\\s+)?whatsapp(?:\\s+message)?\\s+to\\s+.+?\\s+(?:saying|with message)\\s+.+$", RegexOption.IGNORE_CASE),
+            Regex("^(?:send\\s+)?(?:sms|text)(?:\\s+message)?\\s+to\\s+.+?\\s+(?:saying|with message)\\s+.+$", RegexOption.IGNORE_CASE)
+        )
+        return patterns.any { it.matches(text.trim()) }
+    }
+
     private fun extractArguments(text: String, command: String): List<String> {
+        val raw = text.trim()
         return when (command) {
-            "open" -> text
-                .removePrefix("open ")
-                .removePrefix("launch ")
-                .removePrefix("start ")
-                .trim()
-                .split(" ")
-                .filter { it.isNotBlank() }
+            "open" -> raw.replaceFirst(Regex("^(open|launch|start)\\s+", RegexOption.IGNORE_CASE), "")
+                .trim().split(Regex("\\s+")).filter { it.isNotBlank() }
 
-            "close" -> text
-                .removePrefix("close ")
-                .removePrefix("stop ")
-                .trim()
-                .split(" ")
-                .filter { it.isNotBlank() }
+            "close" -> raw.replaceFirst(Regex("^(close|stop)\\s+", RegexOption.IGNORE_CASE), "")
+                .trim().split(Regex("\\s+")).filter { it.isNotBlank() }
 
-            "contact_call" -> text.removePrefix("call ").trim()
-                .split(Regex("\\s+"))
-                .filter { it.isNotBlank() }
+            "contact_call" -> raw.replaceFirst(Regex("^call\\s+", RegexOption.IGNORE_CASE), "")
+                .trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+
+            "message_compose" -> {
+                val match = Regex(
+                    "^(?:send\\s+)?(whatsapp|sms|text)(?:\\s+message)?\\s+to\\s+(.+?)\\s+(?:saying|with message)\\s+(.+)$",
+                    RegexOption.IGNORE_CASE
+                ).find(raw) ?: return emptyList()
+                val channel = if (match.groupValues[1].equals("whatsapp", true)) "whatsapp" else "sms"
+                listOf(channel, match.groupValues[2].trim(), match.groupValues[3].trim())
+            }
 
             else -> emptyList()
         }
