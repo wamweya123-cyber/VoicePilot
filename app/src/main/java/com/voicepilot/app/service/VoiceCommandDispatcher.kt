@@ -5,12 +5,9 @@ class VoiceCommandDispatcher(
 ) {
 
     fun dispatch(command: ParsedVoiceCommand): String {
-
         return when (command.command) {
-
             "open" -> {
                 val targetApp = command.arguments.joinToString(" ")
-
                 if (targetApp.isBlank()) {
                     "Please tell me which app to open."
                 } else {
@@ -21,6 +18,21 @@ class VoiceCommandDispatcher(
                     )
                 }
             }
+
+            "contact_call" -> executionEngine.handleContactCommand(
+                action = "call",
+                arguments = command.arguments
+            )
+
+            "confirm_call" -> executionEngine.handleContactCommand(
+                action = "confirm",
+                arguments = emptyList()
+            )
+
+            "cancel_call" -> executionEngine.handleContactCommand(
+                action = "cancel",
+                arguments = emptyList()
+            )
 
             "media_play" -> media("play")
             "media_pause" -> media("pause")
@@ -50,17 +62,9 @@ class VoiceCommandDispatcher(
                 parameter = "screenshot"
             )
 
-            "close" -> {
-                "Closing apps will be connected to the Accessibility Service later."
-            }
-
-            "unknown" -> {
-                "I didn't understand that command."
-            }
-
-            else -> {
-                "Command not supported yet: ${command.command}"
-            }
+            "close" -> "Closing apps will be connected to the Accessibility Service later."
+            "unknown" -> "I didn't understand that command."
+            else -> "Command not supported yet: ${command.command}"
         }
     }
 
