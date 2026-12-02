@@ -7,6 +7,7 @@ on:
       - main
       - master
       - voicepilot-v0.6-vlc-controls
+      - voicepilot-v1.0-integration
 
 jobs:
   build:
