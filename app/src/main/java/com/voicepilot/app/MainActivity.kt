@@ -153,6 +153,6 @@ fun VoicePilotDashboard() {
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        Text("v1.0 integration build", style = MaterialTheme.typography.bodySmall)
+        Text("v0.7 - Contacts and Calling", style = MaterialTheme.typography.bodySmall)
     }
 }
