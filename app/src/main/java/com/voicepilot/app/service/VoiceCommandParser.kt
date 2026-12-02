@@ -81,7 +81,7 @@ class VoiceCommandParser {
     }
 
     private fun isEmailCommand(text: String): Boolean =
-        Regex("^email\\\\s+to\\\\s+[^\\\\s]+@[^\\\\s]+\\\\s+(?:subject\\\\s+(.+?)\\\\s+)?saying\\\\s+.+$", RegexOption.IGNORE_CASE)
+        Regex("^email\\s+to\\s+[^\\s]+@[^\\s]+\\s+(?:subject\\s+(.+?)\\s+)?saying\\s+.+$", RegexOption.IGNORE_CASE)
             .matches(text.trim())
 
     private fun isMessageCommand(text: String): Boolean {
@@ -106,7 +106,7 @@ class VoiceCommandParser {
 
             "email_compose" -> {
                 val match = Regex(
-                    "^email\\\\s+to\\\\s+([^\\\\s]+@[^\\\\s]+)(?:\\\\s+subject\\\\s+(.+?))?\\\\s+saying\\\\s+(.+)$",
+                    "^email\\s+to\\s+([^\\s]+@[^\\s]+)(?:\\s+subject\\s+(.+?))?\\s+saying\\s+(.+)$",
                     RegexOption.IGNORE_CASE
                 ).find(raw) ?: return emptyList()
                 listOf(match.groupValues[1].trim(), match.groupValues[2].trim(), match.groupValues[3].trim())
