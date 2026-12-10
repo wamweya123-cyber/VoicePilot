@@ -10,13 +10,13 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // Separate package ID lets the test build coexist with the user's
-        // currently installed VoicePilot without uninstalling or overwriting it.
-        applicationId = "com.voicepilot.app.test"
+        // Unique package identity lets this experiment install alongside
+        // the original app and the earlier silent-restart test build.
+        applicationId = "com.voicepilot.app.audiofocus"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.0-test"
+        versionCode = 11
+        versionName = "1.0-audiofocus-test"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
