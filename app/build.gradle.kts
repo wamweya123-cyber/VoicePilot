@@ -10,11 +10,13 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.voicepilot.app"
+        // Separate package ID lets the test build coexist with the user's
+        // currently installed VoicePilot without uninstalling or overwriting it.
+        applicationId = "com.voicepilot.app.test"
         minSdk = 26
         targetSdk = 35
         versionCode = 10
-        versionName = "1.0"
+        versionName = "1.0-test"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
