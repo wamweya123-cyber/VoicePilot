@@ -2,12 +2,18 @@ package com.voicepilot.app.service
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import java.io.FileOutputStream
 import java.util.Locale
 
 class ContinuousVoiceListener(
@@ -19,6 +25,15 @@ class ContinuousVoiceListener(
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    // Android 13+ can accept an app-supplied PCM stream. On Android 11+,
+    // mark our microphone capture as non-privacy-sensitive so it can coexist
+    // with other audio capture where the device policy permits it.
+    private var audioRecord: AudioRecord? = null
+    private var audioReadDescriptor: ParcelFileDescriptor? = null
+    private var audioWriteDescriptor: ParcelFileDescriptor? = null
+    @Volatile private var audioPumpActive = false
+    private var audioPumpThread: Thread? = null
 
     fun startListening() {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
@@ -46,11 +61,109 @@ class ContinuousVoiceListener(
         }
 
         try {
+            // EXTRA_AUDIO_SOURCE is available from API 33. If preparing the
+            // stream fails, retain the standard recognizer path rather than
+            // disabling voice commands.
+            if (Build.VERSION.SDK_INT >= 33) {
+                prepareExternalAudioSource()?.let { source ->
+                    intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, source)
+                    intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                    intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                    intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, AUDIO_SAMPLE_RATE)
+                }
+            }
             speechRecognizer?.startListening(intent)
         } catch (error: Exception) {
+            releaseExternalAudioSource()
             onFeedback("Could not start speech recognition: ${error.localizedMessage ?: "unknown error"}")
             scheduleRestart()
         }
+    }
+
+    private fun prepareExternalAudioSource(): ParcelFileDescriptor? {
+        releaseExternalAudioSource()
+        try {
+            val minBuffer = AudioRecord.getMinBufferSize(
+                AUDIO_SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            )
+            if (minBuffer <= 0) return null
+
+            val recorder = AudioRecord.Builder()
+                .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setSampleRate(AUDIO_SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .build()
+                )
+                .setBufferSizeInBytes(maxOf(minBuffer, 4096))
+                .setPrivacySensitive(false)
+                .build()
+
+            if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                recorder.release()
+                return null
+            }
+
+            val pipe = ParcelFileDescriptor.createPipe()
+            audioRecord = recorder
+            audioReadDescriptor = pipe[0]
+            audioWriteDescriptor = pipe[1]
+            recorder.startRecording()
+            if (recorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                releaseExternalAudioSource()
+                return null
+            }
+
+            audioPumpActive = true
+            val writer = FileOutputStream(pipe[1].fileDescriptor)
+            audioPumpThread = Thread({
+                val buffer = ByteArray(2048)
+                try {
+                    while (audioPumpActive) {
+                        val count = recorder.read(buffer, 0, buffer.size)
+                        if (count > 0) {
+                            writer.write(buffer, 0, count)
+                        } else if (count < 0) {
+                            break
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Closing the pipe during a recognition restart is normal.
+                } finally {
+                    try { writer.close() } catch (_: Exception) {}
+                }
+            }, "VoicePilot-AudioPipe").apply {
+                isDaemon = true
+                start()
+            }
+            return pipe[0]
+        } catch (_: Exception) {
+            releaseExternalAudioSource()
+            return null
+        }
+    }
+
+    private fun releaseExternalAudioSource() {
+        audioPumpActive = false
+        try {
+            audioRecord?.let { recorder ->
+                if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                    recorder.stop()
+                }
+                recorder.release()
+            }
+        } catch (_: Exception) {
+        }
+        audioRecord = null
+        try { audioWriteDescriptor?.close() } catch (_: Exception) {}
+        try { audioReadDescriptor?.close() } catch (_: Exception) {}
+        audioWriteDescriptor = null
+        audioReadDescriptor = null
+        audioPumpThread = null
     }
 
     private val recognitionListener = object : RecognitionListener {
@@ -65,6 +178,7 @@ class ContinuousVoiceListener(
         override fun onEndOfSpeech() {}
 
         override fun onError(error: Int) {
+            releaseExternalAudioSource()
             if (!isListening) return
             val message = when (error) {
                 SpeechRecognizer.ERROR_AUDIO -> "Microphone audio error."
@@ -85,6 +199,7 @@ class ContinuousVoiceListener(
         }
 
         override fun onResults(results: Bundle?) {
+            releaseExternalAudioSource()
             if (!isListening) return
             val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
             val spokenText = matches?.firstOrNull()
@@ -103,6 +218,7 @@ class ContinuousVoiceListener(
     }
 
     private fun scheduleRestart() {
+        releaseExternalAudioSource()
         // onResults/onError are terminal callbacks. Android requires waiting for
         // one of them before starting again; cancelling here is unnecessary and
         // can force some recognition services to reset their audio session.
@@ -118,11 +234,16 @@ class ContinuousVoiceListener(
         mainHandler.removeCallbacksAndMessages(null)
         speechRecognizer?.stopListening()
         speechRecognizer?.cancel()
+        releaseExternalAudioSource()
     }
 
     fun destroy() {
         stopListening()
         speechRecognizer?.destroy()
         speechRecognizer = null
+    }
+
+    private companion object {
+        const val AUDIO_SAMPLE_RATE = 16000
     }
 }
