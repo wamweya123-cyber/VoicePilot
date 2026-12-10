@@ -103,7 +103,10 @@ class ContinuousVoiceListener(
     }
 
     private fun scheduleRestart() {
-        speechRecognizer?.cancel()
+        // onResults/onError are terminal callbacks. Android requires waiting for
+        // one of them before starting again; cancelling here is unnecessary and
+        // can force some recognition services to reset their audio session.
+        mainHandler.removeCallbacksAndMessages(null)
         mainHandler.postDelayed({
             if (isListening) startRecognition()
         // Let spoken feedback finish before reopening the microphone.
